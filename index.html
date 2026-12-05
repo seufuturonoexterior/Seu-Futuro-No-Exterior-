@@ -241,4 +241,10 @@ function generateReport(){
 }
 function downloadReport(){const alt=alternative();const content=`SEU FUTURO NO EXTERIOR — RELATÓRIO DEMONSTRATIVO\nNome: ${d.name}\nIdade: ${d.age}\nProfissão: ${d.job}\nEscolaridade: ${d.education}\nExperiência: ${d.experience}\nIdioma: ${d.language}\nOrçamento: ${d.money}\nOferta de emprego: ${d.jobOffer}\nCurso: ${d.course||'Não informado'}\nDetalhes do curso: ${d.courseDetail||'Não informado'}\nSituação do curso: ${d.courseStatus||'Não informada'}\nFamília: ${d.family}\nFilhos menores: ${d.children||'Não informado'}\nViajantes estimados: ${partySize()}\nPaís escolhido: ${d.country}\nSegunda opção sugerida: ${alt}\nMoeda do país principal: ${currencyOf(d.country)}\nObjetivo: ${d.goal}\nPrazo: ${d.when}\nObservações: ${d.extra}\n\nAVISO: relatório de demonstração, não consulta regras em tempo real e não garante visto, emprego ou aprovação. Confira os canais oficiais.`;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));a.download='seu-plano-no-exterior.txt';a.click();URL.revokeObjectURL(a.href)}
 $('guidegrid').innerHTML=Object.entries(countries).map(([name,c])=>`<article class="guideitem"><div class="flag">${c.flag}</div><h3>${name}</h3><p>${c.summary}</p><a class="official" href="${c.official}" target="_blank" rel="noopener">Abrir fonte oficial ↗</a></article>`).join('');
+</script><script>
+if(window.location.search.includes('pago=1')){
+  localStorage.setItem('pagamento_aprovado','1');
+  localStorage.setItem('pago','1');
+  localStorage.setItem('acesso_liberado','1');
+}
 </script></body></html>
