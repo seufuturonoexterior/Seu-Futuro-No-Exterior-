@@ -59,9 +59,9 @@ h2{font-size:29px;letter-spacing:-.8px;color:var(--forest);margin:0 0 5px}.sub{c
 <div class="field"><label for="study">Você considera estudar no destino?</label><select id="study" required><option value="">Selecione</option><option>Sim, se ajudar no plano</option><option>Não, quero trabalhar</option><option>Talvez, depende do custo e dos direitos</option></select></div>
 <div class="field wide"><label for="extra">Outras informações importantes (opcional)</label><textarea id="extra" rows="3" placeholder="Cursos, carteira de motorista, filhos, parentes no país, experiência específica..."></textarea></div>
 <div class="field wide"><label style="font-weight:500"><input id="consent" type="checkbox" required style="width:auto"> Concordo em usar minhas respostas para gerar este relatório informativo.</label></div>
-</div><div class="notice">Nesta demonstração, as respostas são processadas no próprio navegador. A versão comercial precisará de política de privacidade e armazenamento protegido.</div><div class="actions"><button type="button" class="btn light" onclick="show(2)">← Voltar</button><button type="submit" class="btn">Gerar minha prévia →</button></div></div>
+</div><div class="notice">Suas respostas serão enviadas com segurança para preparar seu relatório e associar o pedido ao pagamento. Não informe CPF, passaporte, senha ou dados bancários.</div><div class="actions"><button type="button" class="btn light" onclick="show(2)">← Voltar</button><button type="submit" class="btn">Gerar minha prévia →</button></div></div>
 </form>
-<div id="preview" class="hidden"><span class="tag">PRÉVIA GRATUITA</span><h2 style="margin-top:10px">Seu plano começa com um diagnóstico.</h2><p id="previewText"></p><div class="pay"><div class="kicker">Relatório personalizado + segunda opção de país</div><div class="price">R$ 10,90</div><p>1 relatório completo do país escolhido + 1 resumo bônus de outro país que combina com seu perfil.</p><a class="btn" href="https://pay.kirvano.com/pl/67200063-f3c0-4baa-b6a9-8b94dfca8947" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">Pagar R$ 10,90 na Kirvano ↗</a><p class="hint" style="margin-top:12px">Valor do produto: R$ 10,90. O pagamento será realizado no checkout da Kirvano. O relatório completo só deve ser liberado após a confirmação do pagamento; a confirmação automática ainda depende de integração segura.</p></div></div>
+<div id="preview" class="hidden"><span class="tag">SEU PERFIL ESTÁ PRONTO</span><h2 style="margin-top:10px">Seu relatório personalizado está reservado.</h2><p id="previewText"></p><div class="pay"><div class="kicker">Relatório personalizado + segunda opção de país</div><div class="price">R$ 10,90</div><p>Após pagar, volte a esta página no mesmo navegador e aparelho. O relatório será liberado quando a Kirvano confirmar o pagamento.</p><button class="btn" id="payButton" type="button" onclick="startPayment()">Continuar para pagamento seguro →</button><p class="hint" style="margin-top:12px">Não feche esta página antes de voltar do pagamento. Use o mesmo navegador e aparelho para recuperar seu relatório.</p></div></div><div id="paymentStatus" class="notice hidden" role="status"></div>
 <div id="report" class="result hidden"></div></div></section>
 <section class="guide"><h2>Guias de imigração por país</h2><p class="sub">Acesse fontes oficiais para conferir vistos, trabalho, estudo e residência. As regras mudam; confirme sempre a versão atual.</p><div class="guidegrid" id="guidegrid"></div></section>
 </main>
@@ -199,7 +199,42 @@ function assess(){
  if(d.family!=='Somente eu')points.push('Família: '+cp.familyAdvice);
  return points;
 }
-$('form').addEventListener('submit',e=>{e.preventDefault();['name','email','age','family','children','education','language','job','experience','money','jobOffer','course','courseStatus','courseDetail','when','goal','country','study','extra'].forEach(k=>d[k]=$(k).value);$('form').classList.add('hidden');$('preview').classList.remove('hidden');$('previewText').textContent=`${d.name}, você tem ${d.age} anos, trabalha como ${d.job}, informou ${d.experience.toLowerCase()} de experiência, idioma ${d.language.toLowerCase()} e ${d.money.toLowerCase()} disponíveis para ${partySize()} viajante(s). Seu objetivo é ${d.goal.toLowerCase()}, com destino desejado ${d.country}. A análise vai considerar também idioma, escolaridade, prazo, plano familiar e ${d.course||d.courseDetail?'o curso informado':'eventual formação profissional'}.`});
+const API_BASE='https://seu-futuro-api.alexelizete8939.workers.dev';
+const CHECKOUT_BASE='https://pay.kirvano.com/pl/e55db563-db4f-48c1-a276-c23cacd7f490';
+const PROFILE_KEYS=['name','email','age','family','children','education','language','job','experience','money','jobOffer','course','courseStatus','courseDetail','when','goal','country','study','extra'];
+const ACCESS_KEY='sfe_access_token_v1';
+function readProfileFromForm(){PROFILE_KEYS.forEach(k=>d[k]=$(k).value);return d;}
+function restoreProfile(profile){d=profile||{};PROFILE_KEYS.forEach(k=>{if($(k)&&d[k]!==undefined)$(k).value=d[k];});}
+function showPaymentMessage(message){const el=$('paymentStatus');el.textContent=message;el.classList.remove('hidden');}
+$('form').addEventListener('submit',e=>{e.preventDefault();readProfileFromForm();$('form').classList.add('hidden');$('preview').classList.remove('hidden');$('previewText').textContent=`${d.name}, você tem ${d.age} anos, trabalha como ${d.job}, informou ${d.experience.toLowerCase()} de experiência, idioma ${d.language.toLowerCase()} e ${d.money.toLowerCase()} disponíveis para ${partySize()} viajante(s). Seu objetivo é ${d.goal.toLowerCase()}, com destino desejado ${d.country}. O relatório considerará também idioma, escolaridade, prazo, plano familiar e ${d.course||d.courseDetail?'o curso informado':'eventual formação profissional'}.`;});
+async function startPayment(){
+ const btn=$('payButton');btn.disabled=true;btn.textContent='Preparando pagamento…';
+ try{
+  const response=await fetch(API_BASE+'/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:d})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||'Não foi possível preparar o pagamento.');
+  localStorage.setItem(ACCESS_KEY,result.accessToken);
+  window.location.href=result.checkoutUrl;
+ }catch(err){showPaymentMessage(err.message+' Tente novamente em instantes.');btn.disabled=false;btn.textContent='Tentar novamente';}
+}
+async function checkPaidOrder(){
+ const token=localStorage.getItem(ACCESS_KEY);if(!token)return;
+ showPaymentMessage('Estamos verificando a confirmação do pagamento. Aguarde alguns instantes…');
+ try{
+  let result=null;
+  for(let attempt=0;attempt<12;attempt++){
+   const response=await fetch(API_BASE+'/api/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessToken:token})});
+   result=await response.json();if(!response.ok)throw new Error(result.error||'Não foi possível consultar o pagamento.');
+   if(result.paid===true)break;
+   if(result.status==='revoked')break;
+   await new Promise(resolve=>setTimeout(resolve,5000));
+  }
+  if(result.paid===true){
+   restoreProfile(result.profile);$('form').classList.add('hidden');$('preview').classList.add('hidden');$('paymentStatus').classList.add('hidden');generateReport();
+  }else if(result.status==='pending'){showPaymentMessage('Ainda não recebemos a confirmação da Kirvano. Se você já pagou, aguarde um pouco e atualize esta página. O relatório só será liberado após a confirmação.');}
+  else{showPaymentMessage('Este pagamento não está aprovado ou foi cancelado/reembolsado. Entre em contato pelo suporte da página se precisar de ajuda.');}
+ }catch(err){showPaymentMessage(err.message+' Atualize a página para tentar novamente.');}
+}
+window.addEventListener('DOMContentLoaded',checkPaidOrder);
 function reasonForBonus(country){
  const reasons={
  'Portugal':'A proximidade linguística e cultural pode facilitar a adaptação; compare também salários, moradia e regras atuais de visto.',
@@ -235,16 +270,23 @@ function generateReport(){
  <div class="result-card"><span class="tag">6 • SEU PASSO A PASSO</span><ol>${nextsteps.map(x=>'<li><b>'+esc(x[0])+':</b> '+esc(x[1])+'</li>').join('')}</ol></div>
  <div class="result-card"><span class="tag">7 • FAZER SOZINHO OU CONTRATAR AJUDA?</span><h3>Você pode começar sem contratar ninguém</h3><p>Primeiro leia a página oficial do visto, baixe a lista de documentos, confira taxas e prazos e guarde os links. Se o caso envolver recusa anterior, dúvidas complexas de elegibilidade, dependentes, histórico migratório ou documentação difícil, pode valer consultar profissional autorizado no país de destino.</p><p>Antes de pagar: peça contrato, escopo, preço total e política de reembolso; confirme a licença/registro profissional no órgão oficial do país; desconfie de promessa de visto garantido, emprego garantido ou pedido de dinheiro para “comprar” oferta de trabalho. Nunca entregue senha de conta ou acesso ao seu e-mail.</p></div>
  <div class="result-card"><span class="tag">8 • COMO PENSAR NO DINHEIRO</span><p>Não existe um valor universal para emigrar. Faça a conta com os valores oficiais da sua categoria e cidade: taxas e exames + traduções + prova de idioma + passagens + moradia inicial e caução + alimentação/transporte + reserva de emergência + custos dos familiares. O valor que você informou deve ser comparado com esse total antes de decidir a data.</p><p><b>Prazo que você deseja:</b> ${esc(d.when)}. Se a conta não fechar, a decisão mais segura pode ser adiar e juntar mais, em vez de viajar sem reserva.</p></div>
- <div class="notice"><b>Transparência:</b> esta demonstração usa uma triagem simples e não consulta elegibilidade individual em bases governamentais. Regras, listas de profissões, taxas, direitos de estudantes e dependentes mudam. Confirme tudo nos links oficiais e, em casos complexos, procure profissional de imigração devidamente autorizado.</div>
- <button class="btn light" onclick="downloadReport()">Baixar relatório demonstrativo</button>`;
+ <div class="result-card"><span class="tag">9 • COMO PESQUISAR E AVANÇAR NA PRÁTICA</span>
+ <h3>Pesquise nesta ordem para não gastar dinheiro à toa</h3>
+ <ol>
+  <li><b>Confirme primeiro a rota migratória:</b> abra o portal oficial indicado na seção do país escolhido. Procure a categoria que corresponde ao seu objetivo (trabalho, estudo, família ou residência). Anote requisitos de idade, escolaridade, idioma, experiência, oferta de emprego, comprovação financeira, taxas e documentos. Não use vídeos ou anúncios como prova de elegibilidade.</li>
+  <li><b>Investigue sua profissão:</b> pesquise o nome da ocupação no idioma do país e confira se é regulamentada, se exige licença, registro, validação de diploma ou carteira local. Compare as tarefas exigidas com sua experiência real. Se a profissão não for elegível para a rota, procure uma ocupação compatível com suas qualificações — sem inventar experiência no currículo.</li>
+  <li><b>Procure vagas de forma segura:</b> priorize páginas de carreira das próprias empresas, serviços públicos de emprego e portais conhecidos do país. Use buscas como “${esc(d.job)} jobs”, “${esc(d.job)} vacancies” e o nome da cidade. Leia se a vaga aceita candidatos de fora e se o empregador pode patrocinar visto, quando isso for exigido. Confirme a empresa por canais independentes e nunca pague para comprar vaga, contrato ou oferta de emprego.</li>
+  <li><b>Escolha cursos com objetivo:</b> antes de se matricular, confira se o curso ensina uma competência realmente pedida nas vagas, se tem aulas práticas, carga horária, certificado verificável e instituição reconhecida. Para profissão regulamentada, veja primeiro o órgão responsável pelo reconhecimento. Um curso curto não garante visto nem substitui experiência ou licença local.</li>
+  <li><b>Compare cidades e custo de vida:</b> pesquise aluguel de quarto ou imóvel, caução, transporte, alimentação, saúde/seguro e distância do trabalho. Faça uma conta separada para cada familiar e mantenha reserva para imprevistos. Não considere salário anunciado como dinheiro líquido garantido.</li>
+  <li><b>Confira os direitos da família:</b> no site oficial, verifique se cônjuge e filhos podem acompanhar, estudar ou trabalhar, quais vistos precisam e se há exigência financeira adicional. Não presuma que o visto de estudante dê automaticamente direito de trabalho ao cônjuge.</li>
+  <li><b>Organize um plano de execução:</b> nesta semana, reúna documentos e descreva sua experiência; neste mês, escolha uma rota oficial e comece o idioma; nos próximos três meses, faça candidaturas direcionadas e compare cursos; depois, revise orçamento, documentos e regras antes de pagar taxas ou passagens.</li>
+ </ol>
+ <p><b>Como avaliar uma vaga ou curso:</b> guarde o link, nome da empresa/instituição, requisitos, salário ou preço, localização, data da consulta e o que ainda falta cumprir. Assim você compara oportunidades reais e evita decidir com base em promessa.</p>
+ </div>
+ <div class="notice"><b>Transparência:</b> esta demonstração usa uma triagem inicial e não consulta elegibilidade individual em bases governamentais nem verifica vagas em tempo real. Regras, listas de profissões, taxas, direitos de estudantes e dependentes mudam. Confirme tudo nos links oficiais e, em casos complexos, procure profissional de imigração devidamente autorizado.</div>
+`;
  $('report').scrollIntoView({behavior:'smooth'});
 }
-function downloadReport(){const alt=alternative();const content=`SEU FUTURO NO EXTERIOR — RELATÓRIO DEMONSTRATIVO\nNome: ${d.name}\nIdade: ${d.age}\nProfissão: ${d.job}\nEscolaridade: ${d.education}\nExperiência: ${d.experience}\nIdioma: ${d.language}\nOrçamento: ${d.money}\nOferta de emprego: ${d.jobOffer}\nCurso: ${d.course||'Não informado'}\nDetalhes do curso: ${d.courseDetail||'Não informado'}\nSituação do curso: ${d.courseStatus||'Não informada'}\nFamília: ${d.family}\nFilhos menores: ${d.children||'Não informado'}\nViajantes estimados: ${partySize()}\nPaís escolhido: ${d.country}\nSegunda opção sugerida: ${alt}\nMoeda do país principal: ${currencyOf(d.country)}\nObjetivo: ${d.goal}\nPrazo: ${d.when}\nObservações: ${d.extra}\n\nAVISO: relatório de demonstração, não consulta regras em tempo real e não garante visto, emprego ou aprovação. Confira os canais oficiais.`;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));a.download='seu-plano-no-exterior.txt';a.click();URL.revokeObjectURL(a.href)}
+function downloadReport(){const alt=alternative();const content=`SEU FUTURO NO EXTERIOR — RELATÓRIO PERSONALIZADO\nNome: ${d.name}\nIdade: ${d.age}\nProfissão: ${d.job}\nEscolaridade: ${d.education}\nExperiência: ${d.experience}\nIdioma: ${d.language}\nOrçamento: ${d.money}\nOferta de emprego: ${d.jobOffer}\nCurso: ${d.course||'Não informado'}\nDetalhes do curso: ${d.courseDetail||'Não informado'}\nSituação do curso: ${d.courseStatus||'Não informada'}\nFamília: ${d.family}\nFilhos menores: ${d.children||'Não informado'}\nViajantes estimados: ${partySize()}\nPaís escolhido: ${d.country}\nSegunda opção sugerida: ${alt}\nMoeda do país principal: ${currencyOf(d.country)}\nObjetivo: ${d.goal}\nPrazo: ${d.when}\nObservações: ${d.extra}\n\nAVISO: relatório de demonstração, não consulta regras em tempo real e não garante visto, emprego ou aprovação. Confira os canais oficiais.`;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));a.download='seu-plano-no-exterior.txt';a.click();URL.revokeObjectURL(a.href)}
 $('guidegrid').innerHTML=Object.entries(countries).map(([name,c])=>`<article class="guideitem"><div class="flag">${c.flag}</div><h3>${name}</h3><p>${c.summary}</p><a class="official" href="${c.official}" target="_blank" rel="noopener">Abrir fonte oficial ↗</a></article>`).join('');
-</script><script>
-if(window.location.search.includes('pago=1')){
-  localStorage.setItem('pagamento_aprovado','1');
-  localStorage.setItem('pago','1');
-  localStorage.setItem('acesso_liberado','1');
-}
 </script></body></html>
